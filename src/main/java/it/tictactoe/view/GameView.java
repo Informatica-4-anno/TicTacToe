@@ -2,6 +2,8 @@ package it.tictactoe.view;
 
 import java.util.function.BiConsumer;
 
+import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
@@ -10,8 +12,26 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 
+
 public class GameView extends VBox {
 
+	private static class CellClickHandler implements EventHandler<ActionEvent> {
+	    private final int row;
+	    private final int col;
+	    private final BiConsumer<Integer, Integer> handler;
+
+	    CellClickHandler(int row, int col, BiConsumer<Integer, Integer> handler) {
+	        this.row = row;
+	        this.col = col;
+	        this.handler = handler;
+	    }
+
+	    @Override
+	    public void handle(ActionEvent e) {
+	        handler.accept(row, col);
+	    }
+	}
+	
     public enum Highlight { NONE, SELECTED, WINNING }
 
     private static final double CELL_SIZE = 100;
@@ -42,13 +62,15 @@ public class GameView extends VBox {
         grid.setAlignment(Pos.CENTER);
 
         // Crea i Button e li inserisce nel Grid Pane
-        forEachCell((r, c) -> {
-            Button b = new Button();
-            b.setPrefSize(CELL_SIZE, CELL_SIZE);
-            b.setStyle(CELL_STYLE);
-            cells[r][c] = b;
-            grid.add(b, c, r);
-        });
+        for (int r = 0; r < size; r++) {
+            for (int c = 0; c < size; c++) {
+	            Button b = new Button();
+	            b.setPrefSize(CELL_SIZE, CELL_SIZE);
+	            b.setStyle(CELL_STYLE);
+	            cells[r][c] = b;
+	            grid.add(b, c, r);
+            }
+        }
         // Aggiunge la label per il messaggio di stato
         statusLabel.setStyle(STATUS_STYLE);
         getChildren().addAll(statusLabel, grid, resetButton);
@@ -56,12 +78,21 @@ public class GameView extends VBox {
 
     /** Il controller registra qui la reazione al clic su una cella (riga, colonna). */
     public void setOnCellClicked(BiConsumer<Integer, Integer> handler) {
-        forEachCell((r, c) -> cells[r][c].setOnAction(e -> handler.accept(r, c)));
+    	for (int r = 0; r < size; r++) {
+            for (int c = 0; c < size; c++) {
+            	cells[r][c].setOnAction(new CellClickHandler(r, c, handler));
+            }
+        }
     }
 
     /** Registra l'evento per il bottone reset */
     public void setOnReset(Runnable handler) {
-        resetButton.setOnAction(e -> handler.run());
+        resetButton.setOnAction(new EventHandler<ActionEvent>() {
+            @Override
+            public void handle(ActionEvent e) {
+                handler.run();
+            }
+        });
     }
 
     // Cambia stato, colore e contenuto della cella in posizione r e c
@@ -89,22 +120,4 @@ public class GameView extends VBox {
         alert.setContentText(message);
         alert.showAndWait();
     }
-
-    /** Interfaccia funzionale e funzione di utilità per 
-     *  utilizzare la lambda.
-     */
-    
-    // Funzione di utilità che ripete l'azione "CellAction" su tutte le celle
-    private void forEachCell(CellAction action) {
-        for (int r = 0; r < size; r++) {
-            for (int c = 0; c < size; c++) {
-                action.apply(r, c);
-            }
-        }
-    }
-
-    @FunctionalInterface
-    private interface CellAction {
-        void apply(int r, int c);
-    }
-}
+ }
